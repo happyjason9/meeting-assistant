@@ -955,7 +955,7 @@ const MODEL_FALLBACKS = [
 
 // 英文語音查詢 → { keyword: 中文關鍵字, minute: 分鐘數或 null }；失敗回傳 null。
 // 把今天會議的原始中文（去空白，與 filterMeetingTable 比對的文字相同）一併給 Gemini，
-// 請它「從清單原樣抄出」最能代表查詢的片段：英文說 Director Lee → 抄出「李組長佳琪」，
+// 請它「從清單原樣抄出」最能代表查詢的片段：英文說 Director Lin → 抄出「林組長美玲」，
 // 抄出的字一定是表格裡的子字串，現有搜尋必定比對得到，不靠 Gemini 憑空翻譯人名。
 async function englishQueryToSearch(queryText) {
     const { translateApiKey } = await chrome.storage.local.get('translateApiKey');
