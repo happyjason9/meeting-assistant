@@ -31,10 +31,12 @@
             ],
             "css": [
                 "style.css",
-                "halloween.css"
+                "halloween.css",
+                "christmas.css"
             ],
             "js": [
                 "halloween.js",
+                "christmas.js",
                 "redesign.js"
             ]
         }
@@ -45,7 +47,8 @@
                 "assets/font/Iansui-Regular.woff2",
                 "assets/icons/icon-svg/*.svg",
                 "assets/photos/*.png",
-                "assets/halloween/*.svg"
+                "assets/halloween/*.svg",
+                "assets/christmas/*.svg"
             ],
             "matches": ["https://meeting.cdc.gov.tw/*"]
         }

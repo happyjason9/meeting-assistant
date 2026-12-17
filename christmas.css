@@ -1,0 +1,322 @@
+/* ==========================================================================
+   聖誕節主題（christmas.js 依日期在 <html> 加上 .theme-christmas 才生效）
+   1. 配色：主色由紫換成聖誕紅＋松綠，亮色用金；會議狀態燈與卡片狀態色不動，避免看錯
+   2. 標題「本日會議」左邊一棵聖誕樹，頂端星光閃爍（只動 opacity）
+   3. 飄雪（christmas.js，canvas，疊在卡片前面）
+   4. 卡片後面的星空、雪地與兩側掛燈雪松（全部靜態，不讓毛玻璃卡片持續重算模糊）
+   5. 偶爾從標題列飛過的聖誕老人雪橇（christmas.js，Web Animations，只動 transform）
+   6. 卡片裝飾（christmas.js 依會議名稱決定，reload 不會亂跳）：上緣積雪、角落冬青、下緣彩燈
+   7. 今日會議結束的空狀態改成聖誕樹 + Merry Christmas
+   圖檔在 assets/christmas/（由 gen_xmas.py 產生）。::before / ::after 要用的圖由 christmas.js
+   寫進 --xmas-* 變數（content script CSS 的相對路徑會以網頁為基準解析，不能直接 url() 指到 extension 內的檔案）
+   ========================================================================== */
+
+/* ---- 1. 配色 ---- */
+.theme-christmas {
+    --accent: #e23b3b;
+    --accent-bright: #ffd27a;
+    --accent-grad: linear-gradient(135deg, #e23b3b, #1f9d55);
+    --glass-border: rgba(255, 214, 122, 0.24);
+    --glow: 0 0 24px rgba(226, 59, 59, 0.26);
+}
+
+.theme-christmas body {
+    background-image:
+        radial-gradient(ellipse 60% 40% at 20% 0%, rgba(31, 157, 85, 0.16), transparent),
+        radial-gradient(ellipse 55% 45% at 80% 100%, rgba(226, 59, 59, 0.14), transparent),
+        linear-gradient(rgba(168, 120, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(168, 120, 255, 0.04) 1px, transparent 1px) !important;
+}
+
+.theme-christmas .tbl-title {
+    background: linear-gradient(135deg, #fff3cf, #ff8a8a, #7fe0a0);
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: drop-shadow(0 0 14px rgba(255, 210, 122, 0.4));
+    align-items: center;
+}
+
+/* ---- 2. 標題旁的聖誕樹 ----
+   用 ::before / ::after 而不是插入元素：英文模式會用 innerText 改寫標題文字，插入的元素會被洗掉 */
+.theme-christmas .tbl-title::before {
+    content: "";
+    display: inline-block;   /* 原站 .tbl-title 是 flex；保險起見非 flex 時也能顯示 */
+    vertical-align: middle;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 53px;
+    margin-right: 14px;
+    background: var(--xmas-tree) center / contain no-repeat;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+}
+
+/* 星光：樹頂一團金光，一閃一閃（只動 opacity） */
+.theme-christmas .tbl-title::after {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: 50%;
+    width: 56px;
+    height: 56px;
+    margin-top: -52px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 233, 160, 0.8), rgba(255, 210, 90, 0.2) 40%, transparent 70%);
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    z-index: -1;
+    pointer-events: none;
+    animation: star-twinkle 2.6s ease-in-out infinite;
+}
+
+@keyframes star-twinkle {
+    0%, 100% { opacity: 0.35; }
+    45%      { opacity: 1; }
+    55%      { opacity: 0.85; }
+}
+
+/* ---- 3. 飄雪（christmas.js 建立的全螢幕 canvas）：卡片（z 1）之前、表頭（z 9）之下 ---- */
+.christmas-snow {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+    pointer-events: none;
+}
+
+/* ---- 4. 星空、雪地、雪松（christmas.js 建立 .christmas-sky） ----
+   疊在背景與卡片之間：表格區、表頭要比它高一層 */
+.theme-christmas .tbl-content {
+    position: relative;
+    z-index: 1;
+}
+
+.theme-christmas .tbl-header {
+    position: relative;
+}
+
+.christmas-sky {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+    /* 星星：幾組小圓點，以不同週期鋪滿，看起來散落沒有規律 */
+    .christmas-stars {
+        position: absolute;
+        inset: 0 0 30% 0;
+        background-image:
+            radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 1.2px, transparent 2px),
+            radial-gradient(circle, rgba(255, 240, 200, 0.7) 0 1px, transparent 1.6px),
+            radial-gradient(circle, rgba(200, 225, 255, 0.6) 0 1.5px, transparent 2.4px);
+        background-size: 173px 151px, 241px 197px, 389px 311px;
+        background-position: 0 0, 61px 83px, 140px 40px;
+        -webkit-mask-image: linear-gradient(#000, transparent);
+        mask-image: linear-gradient(#000, transparent);
+        opacity: 0.7;
+    }
+
+    /* 雪地：底部資訊列上方幾座平緩的雪丘 */
+    .christmas-ground {
+        position: absolute;
+        left: -10%;
+        right: -10%;
+        bottom: var(--voice-dock-h);
+        height: 16vh;
+        background:
+            radial-gradient(ellipse 34% 70% at 18% 100%, rgba(225, 238, 255, 0.2), transparent 72%),
+            radial-gradient(ellipse 40% 60% at 62% 100%, rgba(225, 238, 255, 0.16), transparent 72%),
+            radial-gradient(ellipse 30% 80% at 95% 100%, rgba(225, 238, 255, 0.2), transparent 72%);
+    }
+
+    /* 雪松：右下高大一棵、左下矮一棵，站在底部資訊列上方；燈光是圖裡畫好的靜態光暈 */
+    .christmas-pine {
+        position: absolute;
+        bottom: var(--voice-dock-h);
+        opacity: 0.9;
+        filter: drop-shadow(0 0 14px rgba(255, 214, 122, 0.25));
+    }
+
+    /* 高度用 vh：直立螢幕又窄又高，用寬度算樹會太矮 */
+    .christmas-pine-tall {
+        right: -2%;
+        height: 58vh;
+        width: auto;
+    }
+
+    .christmas-pine-small {
+        left: -2%;
+        height: 32vh;
+        width: auto;
+    }
+
+/* ---- 5. 聖誕老人雪橇（christmas.js 建立與排程） ---- */
+.christmas-sleigh {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 11;            /* 標題列（z 10）之上 */
+    pointer-events: none;
+    transform-origin: 50% 50%;
+    will-change: transform;
+    filter: drop-shadow(0 0 6px rgba(255, 214, 122, 0.55));
+}
+
+    .christmas-sleigh svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+    }
+
+    /* 往左飛：畫面朝右，整個水平翻轉（翻在內層，外層的 transform 留給飛行路徑） */
+    .christmas-sleigh-left .sleigh-bob svg {
+        transform: scaleX(-1);
+    }
+
+    .christmas-sleigh .sleigh-bob {
+        animation: sleigh-bob 0.9s ease-in-out infinite;
+    }
+
+    /* 馴鹿：月光描邊，深色背景上看得出輪廓 */
+    .christmas-sleigh .deer-body {
+        fill: #a0673f;
+        stroke: #ffe0a3;
+        stroke-width: 1.2;
+        paint-order: stroke;
+    }
+
+    .christmas-sleigh .deer-antler {
+        fill: none;
+        stroke: #e8c99a;
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+
+    .christmas-sleigh .deer-harness {
+        stroke: #ffd54a;
+        stroke-width: 2.5;
+    }
+
+    .christmas-sleigh .deer-legs-front path,
+    .christmas-sleigh .deer-legs-back path {
+        fill: none;
+        stroke: #8a5634;
+        stroke-width: 3.4;
+        stroke-linecap: round;
+    }
+
+    /* 奔跑：前腿繞肩、後腿繞臀前後擺；兩頭鹿錯開半拍 */
+    .christmas-sleigh .deer-legs-front {
+        transform-origin: 41px 31px;
+        animation: deer-legs 0.5s ease-in-out infinite;
+    }
+
+    .christmas-sleigh .deer-legs-back {
+        transform-origin: 15px 30px;
+        animation: deer-legs 0.5s ease-in-out infinite reverse;
+    }
+
+    .christmas-sleigh .deer-lead .deer-legs-front,
+    .christmas-sleigh .deer-lead .deer-legs-back {
+        animation-delay: -0.25s;
+    }
+
+    .christmas-sleigh .sleigh-dust circle {
+        fill: #ffe9a0;
+        animation: dust-twinkle 0.8s ease-in-out infinite alternate;
+    }
+
+        .christmas-sleigh .sleigh-dust circle:nth-child(2n) { animation-delay: -0.4s; }
+        .christmas-sleigh .sleigh-dust circle:nth-child(3n) { animation-delay: -0.2s; }
+
+@keyframes sleigh-bob {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-4px); }
+}
+
+@keyframes deer-legs {
+    0%, 100% { transform: rotate(-22deg); }
+    50%      { transform: rotate(18deg); }
+}
+
+@keyframes dust-twinkle {
+    from { opacity: 0.15; }
+    to   { opacity: 1; }
+}
+
+/* ---- 6. 卡片裝飾（christmas.js 加在列的最後面、絕對定位不佔格） ---- */
+
+/* 積雪：圖的底線（高度的 26/44）對齊卡片上緣，高度固定、寬度由 christmas.js 依卡片寬度 % 設定 */
+.tbl-content tbody tr .card-snow {
+    position: absolute;
+    top: calc(40px * -26 / 44);
+    height: 40px;
+    pointer-events: none;
+    z-index: 2;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+}
+
+/* 冬青：別在角落、略為超出卡片；holly.svg 以左上角為錨點，翻轉用於其他角落 */
+.tbl-content tbody tr .card-holly {
+    position: absolute;
+    height: auto;
+    pointer-events: none;
+    z-index: 2;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.tbl-content tbody tr .card-holly-tl { left: -12px;  top: -12px; }
+.tbl-content tbody tr .card-holly-tr { right: -12px; top: -12px;    transform: scaleX(-1); }
+.tbl-content tbody tr .card-holly-br { right: -12px; bottom: -12px; transform: scale(-1, -1); }
+
+/* 彩燈：掛在卡片下緣，垂進卡片之間 30px 的空隙。
+   round：自動縮放成整數個掛鉤段，燈串兩端剛好落在掛鉤上，不會斷在半空 */
+.tbl-content tbody tr .card-lights {
+    position: absolute;
+    top: calc(100% - 3px);
+    height: 30px;
+    background: var(--xmas-lights) left top / auto 100% round no-repeat;
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* ---- 7. 空狀態：聖誕樹 + Merry Christmas ---- */
+.theme-christmas #empty-state-cyber {
+    flex-direction: column;
+    gap: 28px;
+}
+
+.theme-christmas #empty-state-cyber .empty-state-img {
+    display: none;
+}
+
+.theme-christmas #empty-state-cyber::before {
+    content: "";
+    width: 240px;
+    height: 288px;
+    background: var(--xmas-tree) center / contain no-repeat;
+    filter: drop-shadow(0 0 40px rgba(255, 214, 122, 0.4));
+}
+
+.theme-christmas #empty-state-cyber::after {
+    content: "今日會議已結束\A Merry Christmas";
+    white-space: pre;
+    text-align: center;
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 0.08em;
+    background: linear-gradient(135deg, #fff3cf, #ff8a8a, #7fe0a0);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .christmas-snow, .christmas-sleigh { display: none; }
+    .theme-christmas .tbl-title::after { animation: none; }
+}
